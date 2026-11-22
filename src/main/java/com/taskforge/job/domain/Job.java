@@ -65,6 +65,7 @@ public class Job {
         }
         this.status = JobStatus.PROCESSING;
         this.startedAt = clock.instant();
+        this.attempts++;
     }
     public Instant getStartedAt() {
         return startedAt;
@@ -82,6 +83,16 @@ public class Job {
 
     public Instant getCompletedAt() {
         return completedAt;
+    }
+
+    public void fail() {
+        if (status != JobStatus.PROCESSING) {
+            throw new IllegalStateException(
+                    "Only processing jobs can fail"
+            );
+        }
+
+        this.status = JobStatus.FAILED;
     }
 
     public JsonNode getPayload() {

@@ -20,6 +20,41 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: taskforge:local
+    restart: unless-stopped
 
+    ports:
+      - "127.0.0.1:8080:8080"
+
+
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - --show-error
+        - --max-time
+        - "3"
+        - --output
+        - /dev/null
+        - http://localhost:8080/actuator/health
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taskforge
+      SPRING_DATASOURCE_USERNAME: taskforge
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your .env file}
+
+    depends_on:
+      postgres:
+        condition: service_healthy
 volumes:
   taskforge-data:

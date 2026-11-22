@@ -103,15 +103,28 @@ class JobTest {
 
     @Test
     void processingJobCannotStartProcessingAgain() {
+        // Arrange
+        ObjectMapper objectMapper = new ObjectMapper();
 
-        Job job = new Job(JobType.GENERATE_REPORT);
+        JsonNode payload = objectMapper.createObjectNode()
+                .put("reportId", "12345");
 
+        Job job = new Job(JobType.GENERATE_REPORT, payload);
         job.startProcessing();
 
+        Instant originalStartedAt = job.getStartedAt();
+
+        // Act
         assertThrows(
                 IllegalStateException.class,
                 job::startProcessing
         );
+
+        // Assert: the rejected operation changed nothing
+        assertEquals(JobStatus.PROCESSING, job.getStatus());
+        assertEquals(1, job.getAttempts());
+        assertEquals(originalStartedAt, job.getStartedAt());
+        assertNull(job.getCompletedAt());
     }
 
     @Test
@@ -157,5 +170,110 @@ class JobTest {
         );
 
         assertEquals(payload, job.getPayload());
+    }
+
+    @Test
+    void startingProcessingShouldIncreaseAttempts() {
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        JsonNode payload = objectMapper.createObjectNode()
+                .put("reportId", "12345");
+
+        Job job = new Job(JobType.GENERATE_REPORT, payload);
+
+        job.startProcessing();
+
+        assertEquals(1, job.getAttempts());
+    }
+
+    @Test
+    void processingJobCanFail() {
+        // Arrange
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        JsonNode payload = objectMapper.createObjectNode()
+                .put("reportId", "12345");
+
+        Job job = new Job(JobType.GENERATE_REPORT, payload);
+        job.startProcessing();
+
+        Instant originalStartedAt = job.getStartedAt();
+
+        // Act
+        job.fail();
+
+        // Assert
+        assertEquals(JobStatus.FAILED, job.getStatus());
+        assertEquals(1, job.getAttempts());
+        assertEquals(originalStartedAt, job.getStartedAt());
+        assertNull(job.getCompletedAt());
+    }
+
+    @Test
+    void queuedJobCannotFail() {
+        // Arrange
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        JsonNode payload = objectMapper.createObjectNode()
+                .put("reportId", "12345");
+
+        Job job = new Job(JobType.GENERATE_REPORT, payload);
+
+        // Act
+        assertThrows(
+                IllegalStateException.class,
+                job::fail
+        );
+
+        // Assert: the rejected transition changed nothing
+        assertEquals(JobStatus.QUEUED, job.getStatus());
+        assertEquals(0, job.getAttempts());
+        assertNull(job.getStartedAt());
+        assertNull(job.getCompletedAt());
+    }
+
+    @Test
+    void completedJobCannotRestart() {
+        var payload = new ObjectMapper().createObjectNode()
+                .put("reportId", "12345");
+
+        Job job = new Job(JobType.GENERATE_REPORT, payload);
+        job.startProcessing();
+        job.complete();
+
+        Instant originalStartedAt = job.getStartedAt();
+        Instant originalCompletedAt = job.getCompletedAt();
+
+        assertThrows(
+                IllegalStateException.class,
+                job::startProcessing
+        );
+
+        assertEquals(JobStatus.COMPLETED, job.getStatus());
+        assertEquals(1, job.getAttempts());
+        assertEquals(originalStartedAt, job.getStartedAt());
+        assertEquals(originalCompletedAt, job.getCompletedAt());
+    }
+
+    @Test
+    void failedJobCannotRestart() {
+        var payload = new ObjectMapper().createObjectNode()
+                .put("reportId", "12345");
+
+        Job job = new Job(JobType.GENERATE_REPORT, payload);
+        job.startProcessing();
+        job.fail();
+
+        Instant originalStartedAt = job.getStartedAt();
+
+        assertThrows(
+                IllegalStateException.class,
+                job::startProcessing
+        );
+
+        assertEquals(JobStatus.FAILED, job.getStatus());
+        assertEquals(1, job.getAttempts());
+        assertEquals(originalStartedAt, job.getStartedAt());
+        assertNull(job.getCompletedAt());
     }
 }

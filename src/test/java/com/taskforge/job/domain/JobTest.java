@@ -2,11 +2,13 @@ package com.taskforge.job.domain;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class JobTest {
 
@@ -275,5 +277,21 @@ class JobTest {
         assertEquals(1, job.getAttempts());
         assertEquals(originalStartedAt, job.getStartedAt());
         assertNull(job.getCompletedAt());
+    }
+
+    @Test
+    void schedulesRetryWithoutIncrementingAttempts() {
+        var now = Instant.parse("2026-01-01T10:00:00Z");
+        var clock = Clock.fixed(now, ZoneOffset.UTC);
+        var payload = JsonMapper.builder().build().readTree("{}");
+        var job = new Job(JobType.SEND_EMAIL, payload, clock);
+        job.startProcessing();
+
+        var retryAt = now.plusSeconds(5);
+        job.scheduleRetry(retryAt);
+
+        assertThat(job.getStatus()).isEqualTo(JobStatus.QUEUED);
+        assertThat(job.getNextAttemptAt()).isEqualTo(retryAt);
+        assertThat(job.getAttempts()).isEqualTo(1);
     }
 }

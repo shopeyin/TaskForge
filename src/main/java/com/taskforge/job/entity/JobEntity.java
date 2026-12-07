@@ -11,7 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-
+import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -44,6 +44,9 @@ public class JobEntity {
 
     private Instant completedAt;
 
+    @Column(name = "next_attempt_at")
+    private Instant nextAttemptAt;
+
     protected JobEntity() {
         // Required by JPA
     }
@@ -59,8 +62,25 @@ public class JobEntity {
         entity.createdAt = job.getCreatedAt();
         entity.startedAt = job.getStartedAt();
         entity.completedAt = job.getCompletedAt();
-
+        entity.nextAttemptAt = job.getNextAttemptAt();
         return entity;
+    }
+
+    public Job toDomain(Clock clock) {
+        return Job.restore(
+                id, type, status, payload, attempts,
+                createdAt, startedAt, completedAt, nextAttemptAt, clock);
+    }
+
+    public void applyRetryState(Job job) {
+        this.status = job.getStatus();
+        this.nextAttemptAt = job.getNextAttemptAt();
+    }
+
+    public void applyProcessingState(Job job) {
+        this.status = job.getStatus();
+        this.attempts = job.getAttempts();
+        this.startedAt = job.getStartedAt();
     }
 
     public UUID getId() {
@@ -93,5 +113,14 @@ public class JobEntity {
 
     public Instant getCompletedAt() {
         return completedAt;
+    }
+
+    public void applyCompletionState(Job job) {
+        this.status = job.getStatus();
+        this.completedAt = job.getCompletedAt();
+    }
+
+    public void applyFailureState(Job job) {
+        this.status = job.getStatus();
     }
 }

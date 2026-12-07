@@ -20,6 +20,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
   api:
     build:
       context: .
@@ -29,7 +30,6 @@ services:
 
     ports:
       - "127.0.0.1:8080:8080"
-
 
     healthcheck:
       test:
@@ -52,9 +52,12 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taskforge
       SPRING_DATASOURCE_USERNAME: taskforge
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your .env file}
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,metrics"
+      TASKFORGE_WORKER_ENABLED: "true"
 
     depends_on:
       postgres:
         condition: service_healthy
+
 volumes:
   taskforge-data:

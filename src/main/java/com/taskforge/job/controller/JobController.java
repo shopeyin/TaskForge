@@ -49,9 +49,11 @@ public class JobController {
 
         URI location = URI.create("/jobs/" + response.id());
 
+//        return ResponseEntity
+//                .created(location)
+//                .body(response);
         return ResponseEntity
-                .created(location)
-                .body(response);
+                .ok(response);
     }
 
     @GetMapping("/{id}")

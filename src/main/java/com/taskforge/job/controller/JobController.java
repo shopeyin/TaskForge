@@ -59,6 +59,10 @@ public class JobController {
             @PathVariable("id") UUID id
     ) {
         JobResponse response = jobService.getJob(id);
+        log.atInfo()
+                .addKeyValue("jobId", response.id())
+                .addKeyValue("jobType", response.type())
+                .log("Job retrieved");
         return ResponseEntity.ok(response);
     }
 
@@ -97,7 +101,13 @@ public class JobController {
                 result.getTotalElements(),
                 result.getTotalPages()
         );
-
+        log.atInfo()
+                .addKeyValue("page", result.getNumber())
+                .addKeyValue("size", result.getSize())
+                .addKeyValue("sort", sort)
+                .addKeyValue("returnedJobs", result.getNumberOfElements())
+                .addKeyValue("totalJobs", result.getTotalElements())
+                .log("Jobs retrieved");
         return ResponseEntity.ok(response);
     }
 }

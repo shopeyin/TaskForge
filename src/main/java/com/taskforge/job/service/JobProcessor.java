@@ -45,6 +45,7 @@ public class JobProcessor {
     }
 
     public void processNextJob() {
+
         claimService.claimNextJob(handlersByType.keySet()).ifPresent(job -> {
             JobHandler handler = handlersByType.get(job.getType());
             if (handler == null) {
